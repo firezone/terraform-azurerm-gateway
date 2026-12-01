@@ -54,6 +54,9 @@ module "gateway" {
   #   version   = "latest"
   # }
 
+  # Pin the Gateway version. Changing it replaces the instances.
+  # firezone_version = "1.6.5"
+
   # Override the default API URL. This should almost never be needed.
   # firezone_api_url = "wss://api.firezone.dev"
 

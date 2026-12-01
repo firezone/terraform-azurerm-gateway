@@ -3,6 +3,23 @@ locals {
   # single instance; in legacy multi-owner mode a single scale set runs
   # var.desired_capacity (default 3) instances sharing one token.
   tokens = var.firezone_tokens != null ? var.firezone_tokens : [var.firezone_token]
+
+  install_scripts = [for token in local.tokens : templatefile("${path.module}/templates/install-gateway.sh", {
+    firezone_package = var.firezone_version == "latest" ? "firezone-gateway" : "firezone-gateway=${var.firezone_version}"
+    firezone_token   = token
+    firezone_api_url = var.firezone_api_url
+    log_format       = var.log_format
+    log_level        = var.log_level
+    enable_flow_logs = var.observability_enable_flow_logs
+  })]
+}
+
+# The install script only runs when an instance is created, so replace the scale
+# set whenever the script changes.
+resource "terraform_data" "install_script" {
+  count = length(local.tokens)
+
+  input = sha256(local.install_scripts[count.index])
 }
 
 moved {
@@ -86,36 +103,16 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
     type                 = "CustomScript"
     type_handler_version = "2.1"
 
-    settings = jsonencode({
-      script = base64encode(<<-SCRIPT
-      #!/bin/bash
-      set -euo pipefail
-
-      # Export environment variables for the installation script
-      export FIREZONE_TOKEN="${local.tokens[count.index]}"
-      export FIREZONE_ID="$(head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1)"
-      export FIREZONE_API_URL="${var.firezone_api_url}"
-      export FIREZONE_LOG_FORMAT="${var.log_format}"
-      %{if var.observability_enable_flow_logs}
-      # A drop-in keeps this setting when the install script rewrites the unit.
-      mkdir -p /etc/systemd/system/firezone-gateway.service.d
-      printf '[Service]\nEnvironment="FIREZONE_FLOW_LOGS=true"\n' > /etc/systemd/system/firezone-gateway.service.d/flow-logs.conf
-      %{endif}
-      export RUST_LOG="${var.log_level}"
-
-      # Download and execute the Firezone installation script
-      # The extension handler will retry this automatically if it fails
-      curl -fsSL https://raw.githubusercontent.com/firezone/firezone/main/scripts/gateway-systemd-install.sh | bash
-
-      echo "Firezone Gateway installation completed successfully"
-      SCRIPT
-      )
+    protected_settings = jsonencode({
+      script = base64encode(local.install_scripts[count.index])
     })
   }
 
   tags = var.extra_tags
 
   lifecycle {
+    replace_triggered_by = [terraform_data.install_script[count.index]]
+
     precondition {
       condition     = (var.firezone_token != null) != (var.firezone_tokens != null)
       error_message = "Exactly one of firezone_token (multi-owner, legacy) or firezone_tokens (single-owner, one per instance) must be set."
