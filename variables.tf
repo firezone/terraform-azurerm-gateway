@@ -63,9 +63,14 @@ variable "firezone_tokens" {
 }
 
 variable "firezone_version" {
-  description = "The Gateway version to deploy"
+  description = "The Gateway version to install from the Firezone APT repository, or \"latest\". Changing it replaces the instances."
   type        = string
   default     = "latest"
+
+  validation {
+    condition     = var.firezone_version == "latest" || can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.firezone_version))
+    error_message = "firezone_version must be \"latest\" or a version such as \"1.6.5\"."
+  }
 }
 
 variable "firezone_api_url" {
