@@ -54,9 +54,6 @@ module "gateway" {
   #   version   = "latest"
   # }
 
-  # Deploy a specific version of the Gateway. Generally, we recommend using the latest version.
-  # firezone_version    = "latest"
-
   # Override the default API URL. This should almost never be needed.
   # firezone_api_url = "wss://api.firezone.dev"
 

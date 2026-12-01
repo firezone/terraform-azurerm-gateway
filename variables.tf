@@ -62,12 +62,6 @@ variable "firezone_tokens" {
   sensitive   = true
 }
 
-variable "firezone_version" {
-  description = "The Gateway version to deploy"
-  type        = string
-  default     = "latest"
-}
-
 variable "firezone_api_url" {
   description = "The Firezone API URL"
   type        = string

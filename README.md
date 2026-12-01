@@ -94,12 +94,18 @@ sizing and architecture recommendations.
 
 ## Upgrading and instance replacement
 
-The Firezone token and other settings are passed via the custom script
-extension, so changing `firezone_version`, tokens, or logging settings
-**replaces the instances**. This is safe for connectivity as long as other
-Gateways in the Site remain online, but plan for it in production: Terraform
-may replace all instances in parallel. Pinning `firezone_version` (rather than
-`latest`) keeps replacements reproducible.
+Each instance installs the latest Gateway release when it is created. The
+module does not pin a version.
+
+To upgrade a running instance, follow the
+[systemd upgrade steps](https://www.firezone.dev/kb/maintain/upgrading) on it.
+Upgrade one instance at a time so the other Gateways in the Site keep serving
+traffic.
+
+The token and other settings are passed via the custom script extension, so
+changing tokens or logging settings **replaces the instances**. This is safe
+for connectivity as long as other Gateways in the Site remain online, but plan
+for it in production: Terraform may replace all instances in parallel.
 
 ## Inputs
 
@@ -116,13 +122,12 @@ may replace all instances in parallel. Pinning `firezone_version` (rather than
 | `admin_username` | The admin username. | `string` | `"firezone"` | no |
 | `source_image_reference` | The source image reference for the instances. This module assumes a Debian-based image. | `object` | Ubuntu 22.04 LTS | no |
 | `instance_type` | The instance type. Gateways are lightweight; see [sizing recommendations](https://www.firezone.dev/kb/deploy/gateways#sizing-recommendations). | `string` | `"Standard_B1ls"` | no |
-| `firezone_version` | The Gateway version to deploy. | `string` | `"latest"` | no |
 | `firezone_api_url` | The Firezone API URL. | `string` | `"wss://api.firezone.dev"` | no |
 | `public_ipv6_prefix` | The public IPv6 prefix to use. | `string` | `null` | no |
 | `platform_fault_domain_count` | The number of fault domains. | `number` | `3` | no |
 | `log_level` | Sets `RUST_LOG` for the Gateway process. | `string` | `"info"` | no |
 | `log_format` | Sets `FIREZONE_LOG_FORMAT`. Either `human` or `json`. | `string` | `"human"` | no |
-| `observability_enable_flow_logs` | Sets `FIREZONE_FLOW_LOGS=true` for the Gateway when enabled. | `bool` | `false` | no |
+| `observability_enable_flow_logs` | Sets `FIREZONE_FLOW_LOGS=true` for the Gateway through a systemd drop-in. | `bool` | `false` | no |
 | `extra_tags` | Extra tags for the instances. | `map(string)` | `{ "Name" = "firezone-gateway-instance" }` | no |
 
 ## Outputs
