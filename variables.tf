@@ -161,3 +161,30 @@ variable "additional_startup_commands" {
     error_message = "additional_startup_commands cannot contain empty commands."
   }
 }
+
+variable "auto_upgrade" {
+  description = "Upgrade the Gateway package from the Firezone APT repository every minute, without replacing the instances. Requires firezone_version = \"latest\". Changing it replaces the scale sets."
+  type        = bool
+  nullable    = false
+  default     = false
+}
+
+variable "enable_entra_ssh_login" {
+  description = "Install the AADSSHLoginForLinux extension so users can sign in to the instances over SSH with Microsoft Entra ID. Grant them the Virtual Machine Administrator Login or Virtual Machine User Login role on the resource group: the instances of a scale set in flexible orchestration mode are not inside the scale set's scope."
+  type        = bool
+  nullable    = false
+  default     = false
+}
+
+variable "user_assigned_identity_ids" {
+  description = "IDs of user-assigned managed identities to attach to the instances."
+  type        = list(string)
+  nullable    = false
+  default     = []
+}
+
+variable "boot_diagnostics_storage_uri" {
+  description = "URI of the storage account for boot diagnostics. Boot diagnostics are off when this is null."
+  type        = string
+  default     = null
+}

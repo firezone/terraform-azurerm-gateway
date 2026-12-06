@@ -10,6 +10,11 @@ data "azurerm_client_config" "current" {
       condition     = var.firezone_tokens == null || var.desired_capacity == null
       error_message = "desired_capacity cannot be set when firezone_tokens is used; the number of instances is determined by the length of the token list."
     }
+
+    precondition {
+      condition     = !var.auto_upgrade || var.firezone_version == "latest"
+      error_message = "auto_upgrade keeps the Gateway on the newest version, so firezone_version must be \"latest\" when it is enabled."
+    }
   }
 }
 
@@ -29,6 +34,7 @@ locals {
 
     firezone_apt_distribution   = var.firezone_apt_distribution
     additional_startup_commands = var.additional_startup_commands
+    auto_upgrade                = var.auto_upgrade
   })]
 }
 
@@ -122,9 +128,38 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
     type                 = "CustomScript"
     type_handler_version = "2.1"
 
+    # Both extensions use apt, so the Entra extension waits for the install to finish.
+    extensions_to_provision_after_vm_creation = var.enable_entra_ssh_login ? ["AADSSHLoginForLinux"] : []
+
     protected_settings = jsonencode({
       script = base64encode(local.install_scripts[count.index])
     })
+  }
+
+  dynamic "extension" {
+    for_each = var.enable_entra_ssh_login ? [1] : []
+    content {
+      name                               = "AADSSHLoginForLinux"
+      publisher                          = "Microsoft.Azure.ActiveDirectory"
+      type                               = "AADSSHLoginForLinux"
+      type_handler_version               = "1.0"
+      auto_upgrade_minor_version_enabled = true
+    }
+  }
+
+  dynamic "identity" {
+    for_each = length(var.user_assigned_identity_ids) > 0 ? [1] : []
+    content {
+      type         = "UserAssigned"
+      identity_ids = var.user_assigned_identity_ids
+    }
+  }
+
+  dynamic "boot_diagnostics" {
+    for_each = var.boot_diagnostics_storage_uri != null ? [1] : []
+    content {
+      storage_account_uri = var.boot_diagnostics_storage_uri
+    }
   }
 
   tags = var.extra_tags

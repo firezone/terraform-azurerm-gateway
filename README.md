@@ -131,11 +131,18 @@ You can also upgrade a running instance in place with
 | `log_format` | Sets `FIREZONE_LOG_FORMAT`. Either `human` or `json`. | `string` | `"human"` | no |
 | `observability_enable_flow_logs` | Sets `FIREZONE_FLOW_LOGS=true` for the Gateway. | `bool` | `false` | no |
 | `additional_startup_commands` | Additional shell commands to run on each instance after the Gateway starts. Changing it replaces the scale sets. | `list(string)` | `[]` | no |
+| `auto_upgrade` | Upgrade the Gateway package from the Firezone APT repository every minute, without replacing the instances. Requires `firezone_version = "latest"`. | `bool` | `false` | no |
+| `enable_entra_ssh_login` | Install the `AADSSHLoginForLinux` extension for SSH sign-in with Microsoft Entra ID. Grant the login role on the resource group, because flexible scale set instances are not inside the scale set's scope. | `bool` | `false` | no |
+| `user_assigned_identity_ids` | IDs of user-assigned managed identities to attach to the instances. | `list(string)` | `[]` | no |
+| `boot_diagnostics_storage_uri` | URI of the storage account for boot diagnostics. Off when `null`. | `string` | `null` | no |
 | `extra_tags` | Extra tags for the instances. | `map(string)` | `{ "Name" = "firezone-gateway-instance" }` | no |
 
 ## Outputs
 
-This module currently exposes no outputs.
+| Name | Description |
+|------|-------------|
+| `scale_set_ids` | The IDs of the Gateway scale sets, one per token in `firezone_tokens`, or one for `firezone_token`. |
+| `scale_set_names` | The names of the Gateway scale sets, in the same order as `scale_set_ids`. |
 
 ## Examples
 

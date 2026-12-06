@@ -25,6 +25,35 @@ FIREZONE_FLOW_LOGS=true
 ENV
 
 systemctl enable --now firezone-gateway
+%{ if auto_upgrade ~}
+
+cat >/etc/systemd/system/firezone-gateway-upgrade.service <<'UNIT'
+[Unit]
+Description=Upgrade the Firezone Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=DEBIAN_FRONTEND=noninteractive
+ExecStart=/bin/sh -c 'apt-get update && apt-get install -y firezone-gateway'
+UNIT
+
+cat >/etc/systemd/system/firezone-gateway-upgrade.timer <<'UNIT'
+[Unit]
+Description=Upgrade the Firezone Gateway every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now firezone-gateway-upgrade.timer
+%{ endif ~}
 %{ for command in additional_startup_commands ~}
 
 ${command}
