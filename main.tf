@@ -1,3 +1,18 @@
+# Checked here, outside any count, so an empty token list can't skip them.
+data "azurerm_client_config" "current" {
+  lifecycle {
+    precondition {
+      condition     = (var.firezone_token != null) != (var.firezone_tokens != null)
+      error_message = "Exactly one of firezone_token (multi-owner, legacy) or firezone_tokens (single-owner, one per instance) must be set."
+    }
+
+    precondition {
+      condition     = var.firezone_tokens == null || var.desired_capacity == null
+      error_message = "desired_capacity cannot be set when firezone_tokens is used; the number of instances is determined by the length of the token list."
+    }
+  }
+}
+
 locals {
   # In single-owner mode one scale set is deployed per token, each with a
   # single instance; in legacy multi-owner mode a single scale set runs
@@ -112,15 +127,5 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
 
   lifecycle {
     replace_triggered_by = [terraform_data.install_script[count.index]]
-
-    precondition {
-      condition     = (var.firezone_token != null) != (var.firezone_tokens != null)
-      error_message = "Exactly one of firezone_token (multi-owner, legacy) or firezone_tokens (single-owner, one per instance) must be set."
-    }
-
-    precondition {
-      condition     = var.firezone_tokens == null || var.desired_capacity == null
-      error_message = "desired_capacity cannot be set when firezone_tokens is used; the number of instances is determined by the length of the token list."
-    }
   }
 }
