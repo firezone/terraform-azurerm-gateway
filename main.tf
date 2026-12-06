@@ -26,6 +26,9 @@ locals {
     log_format       = var.log_format
     log_level        = var.log_level
     enable_flow_logs = var.observability_enable_flow_logs
+
+    firezone_apt_distribution   = var.firezone_apt_distribution
+    additional_startup_commands = var.additional_startup_commands
   })]
 }
 
