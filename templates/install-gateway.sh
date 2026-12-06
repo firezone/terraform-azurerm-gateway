@@ -25,7 +25,7 @@ FIREZONE_FLOW_LOGS=true
 ENV
 
 systemctl enable --now firezone-gateway
-%{ if auto_upgrade ~}
+%{ if auto_upgrade_schedule != null ~}
 
 cat >/etc/systemd/system/firezone-gateway-upgrade.service <<'UNIT'
 [Unit]
@@ -41,11 +41,10 @@ UNIT
 
 cat >/etc/systemd/system/firezone-gateway-upgrade.timer <<'UNIT'
 [Unit]
-Description=Upgrade the Firezone Gateway every minute
+Description=Upgrade the Firezone Gateway on a schedule
 
 [Timer]
-OnBootSec=1min
-OnUnitActiveSec=1min
+OnCalendar=${auto_upgrade_schedule}
 
 [Install]
 WantedBy=timers.target

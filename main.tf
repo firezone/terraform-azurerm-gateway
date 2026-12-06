@@ -12,8 +12,8 @@ data "azurerm_client_config" "current" {
     }
 
     precondition {
-      condition     = !var.auto_upgrade || var.firezone_version == "latest"
-      error_message = "auto_upgrade keeps the Gateway on the newest version, so firezone_version must be \"latest\" when it is enabled."
+      condition     = var.auto_upgrade_schedule == null || var.firezone_version == "latest"
+      error_message = "auto_upgrade_schedule keeps the Gateway on the newest version, so firezone_version must be \"latest\" when it is set."
     }
   }
 }
@@ -34,7 +34,7 @@ locals {
 
     firezone_apt_distribution   = var.firezone_apt_distribution
     additional_startup_commands = var.additional_startup_commands
-    auto_upgrade                = var.auto_upgrade
+    auto_upgrade_schedule       = var.auto_upgrade_schedule
   })]
 }
 
@@ -87,6 +87,16 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
       primary   = true
       subnet_id = var.private_subnet
       version   = "IPv4"
+
+      dynamic "public_ip_address" {
+        for_each = var.enable_public_ipv4 ? [1] : []
+        content {
+          name                = "public-ipv4"
+          version             = "IPv4"
+          public_ip_prefix_id = var.public_ipv4_prefix
+          sku_name            = "Standard_Regional"
+        }
+      }
     }
 
     dynamic "ip_configuration" {
@@ -129,7 +139,10 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
     type_handler_version = "2.1"
 
     # Both extensions use apt, so the Entra extension waits for the install to finish.
-    extensions_to_provision_after_vm_creation = var.enable_entra_ssh_login ? ["AADSSHLoginForLinux"] : []
+    extensions_to_provision_after_vm_creation = concat(
+      var.enable_entra_ssh_login ? ["AADSSHLoginForLinux"] : [],
+      [for extension in var.extensions : extension.name],
+    )
 
     protected_settings = jsonencode({
       script = base64encode(local.install_scripts[count.index])
@@ -144,6 +157,19 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
       type                               = "AADSSHLoginForLinux"
       type_handler_version               = "1.0"
       auto_upgrade_minor_version_enabled = true
+    }
+  }
+
+  dynamic "extension" {
+    for_each = var.extensions
+    content {
+      name                               = extension.value.name
+      publisher                          = extension.value.publisher
+      type                               = extension.value.type
+      type_handler_version               = extension.value.type_handler_version
+      auto_upgrade_minor_version_enabled = extension.value.auto_upgrade_minor_version_enabled
+      settings                           = extension.value.settings
+      protected_settings                 = extension.value.protected_settings
     }
   }
 
