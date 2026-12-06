@@ -30,7 +30,8 @@ locals {
 }
 
 # The install script only runs when an instance is created, so replace the scale
-# set whenever the script changes.
+# set whenever the script changes. Its ID is part of the scale set name, so the
+# replacement can be created before the old scale set is destroyed.
 resource "terraform_data" "install_script" {
   count = length(local.tokens)
 
@@ -46,9 +47,9 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
   count = length(local.tokens)
 
   name = var.firezone_tokens != null ? (
-    "firezone-gateway-vmss-${count.index}-${replace(var.resource_group_location, " ", "")}"
+    "firezone-gateway-vmss-${count.index}-${replace(var.resource_group_location, " ", "")}-${substr(terraform_data.install_script[count.index].id, 0, 8)}"
     ) : (
-    "firezone-gateway-vmss-${replace(var.resource_group_location, " ", "")}"
+    "firezone-gateway-vmss-${replace(var.resource_group_location, " ", "")}-${substr(terraform_data.install_script[count.index].id, 0, 8)}"
   )
   location                    = var.resource_group_location
   resource_group_name         = var.resource_group_name
@@ -126,6 +127,8 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
   tags = var.extra_tags
 
   lifecycle {
-    replace_triggered_by = [terraform_data.install_script[count.index]]
+    # The replacement retries until the old scale set releases its token.
+    create_before_destroy = true
+    replace_triggered_by  = [terraform_data.install_script[count.index]]
   }
 }
