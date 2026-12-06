@@ -161,3 +161,62 @@ variable "additional_startup_commands" {
     error_message = "additional_startup_commands cannot contain empty commands."
   }
 }
+
+variable "auto_upgrade_schedule" {
+  description = "When to upgrade the Gateway package from the Firezone APT repository in place, as a systemd OnCalendar expression such as \"minutely\", \"hourly\" or \"*-*-* 03:00:00\". Requires firezone_version = \"latest\". The Gateway is not upgraded in place when this is null. Changing it replaces the scale sets."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.auto_upgrade_schedule == null ? true : can(regex("^[^\\n'\"]+$", var.auto_upgrade_schedule))
+    error_message = "auto_upgrade_schedule must be a single-line systemd OnCalendar expression without quotes."
+  }
+}
+
+variable "enable_entra_ssh_login" {
+  description = "Install the AADSSHLoginForLinux extension so users can sign in to the instances over SSH with Microsoft Entra ID. Grant them the Virtual Machine Administrator Login or Virtual Machine User Login role on the resource group: the instances of a scale set in flexible orchestration mode are not inside the scale set's scope."
+  type        = bool
+  nullable    = false
+  default     = false
+}
+
+variable "user_assigned_identity_ids" {
+  description = "IDs of user-assigned managed identities to attach to the instances."
+  type        = list(string)
+  nullable    = false
+  default     = []
+}
+
+variable "boot_diagnostics_storage_uri" {
+  description = "URI of the storage account for boot diagnostics. Boot diagnostics are off when this is null."
+  type        = string
+  default     = null
+}
+
+variable "extensions" {
+  description = "Additional VM extensions to install on each instance after the Gateway is installed, such as the Azure Monitor agent. settings and protected_settings are JSON strings. protected_settings are stored in the Terraform state."
+  type = list(object({
+    name                               = string
+    publisher                          = string
+    type                               = string
+    type_handler_version               = string
+    auto_upgrade_minor_version_enabled = optional(bool, true)
+    settings                           = optional(string)
+    protected_settings                 = optional(string)
+  }))
+  nullable = false
+  default  = []
+}
+
+variable "enable_public_ipv4" {
+  description = "Give each instance a public IPv4 address. Use this when the subnet has no other route to the internet, such as a NAT gateway."
+  type        = bool
+  nullable    = false
+  default     = false
+}
+
+variable "public_ipv4_prefix" {
+  description = "ID of a public IPv4 prefix to take the instances' addresses from when enable_public_ipv4 is true. Azure assigns addresses outside any prefix when this is null."
+  type        = string
+  default     = null
+}

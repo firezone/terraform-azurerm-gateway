@@ -131,11 +131,21 @@ You can also upgrade a running instance in place with
 | `log_format` | Sets `FIREZONE_LOG_FORMAT`. Either `human` or `json`. | `string` | `"human"` | no |
 | `observability_enable_flow_logs` | Sets `FIREZONE_FLOW_LOGS=true` for the Gateway. | `bool` | `false` | no |
 | `additional_startup_commands` | Additional shell commands to run on each instance after the Gateway starts. Changing it replaces the scale sets. | `list(string)` | `[]` | no |
+| `auto_upgrade_schedule` | When to upgrade the Gateway package from the Firezone APT repository in place, as a systemd `OnCalendar` expression such as `"minutely"` or `"*-*-* 03:00:00"`. Requires `firezone_version = "latest"`. No in-place upgrades when `null`. | `string` | `null` | no |
+| `extensions` | Additional VM extensions to install after the Gateway, such as the Azure Monitor agent. `settings` and `protected_settings` are JSON strings. | `list(object)` | `[]` | no |
+| `enable_public_ipv4` | Give each instance a public IPv4 address, for subnets with no other route to the internet. | `bool` | `false` | no |
+| `public_ipv4_prefix` | ID of a public IPv4 prefix to take the addresses from when `enable_public_ipv4` is `true`. | `string` | `null` | no |
+| `enable_entra_ssh_login` | Install the `AADSSHLoginForLinux` extension for SSH sign-in with Microsoft Entra ID. Grant the login role on the resource group, because flexible scale set instances are not inside the scale set's scope. | `bool` | `false` | no |
+| `user_assigned_identity_ids` | IDs of user-assigned managed identities to attach to the instances. | `list(string)` | `[]` | no |
+| `boot_diagnostics_storage_uri` | URI of the storage account for boot diagnostics. Off when `null`. | `string` | `null` | no |
 | `extra_tags` | Extra tags for the instances. | `map(string)` | `{ "Name" = "firezone-gateway-instance" }` | no |
 
 ## Outputs
 
-This module currently exposes no outputs.
+| Name | Description |
+|------|-------------|
+| `scale_set_ids` | The IDs of the Gateway scale sets, one per token in `firezone_tokens`, or one for `firezone_token`. |
+| `scale_set_names` | The names of the Gateway scale sets, in the same order as `scale_set_ids`. |
 
 ## Examples
 
