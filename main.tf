@@ -31,6 +31,10 @@ locals {
     log_format       = var.log_format
     log_level        = var.log_level
     enable_flow_logs = var.observability_enable_flow_logs
+    no_telemetry     = var.firezone_no_telemetry
+    rust_backtrace   = var.rust_backtrace
+
+    otel_resource_attributes = "cloud.provider=azure,cloud.region=${lower(replace(var.resource_group_location, " ", ""))}"
 
     firezone_apt_distribution   = var.firezone_apt_distribution
     additional_startup_commands = var.additional_startup_commands
@@ -65,6 +69,7 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
   sku_name                    = var.instance_type
   instances                   = var.firezone_tokens != null ? 1 : coalesce(var.desired_capacity, 3)
   platform_fault_domain_count = var.platform_fault_domain_count
+  encryption_at_host_enabled  = var.encryption_at_host_enabled
 
   source_image_reference {
     publisher = var.source_image_reference.publisher
@@ -129,7 +134,7 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
 
   os_disk {
     caching              = "None"
-    storage_account_type = "Premium_LRS"
+    storage_account_type = var.os_disk_storage_account_type
   }
 
   extension {

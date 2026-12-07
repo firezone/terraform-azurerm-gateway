@@ -220,3 +220,35 @@ variable "public_ipv4_prefix" {
   type        = string
   default     = null
 }
+
+variable "firezone_no_telemetry" {
+  description = "Sets FIREZONE_NO_TELEMETRY=true, which turns off the Gateway's crash reporting."
+  nullable    = false
+  type        = bool
+  default     = false
+}
+
+variable "rust_backtrace" {
+  description = "Sets RUST_BACKTRACE for the Gateway process: \"0\", \"1\" or \"full\". Unset by default."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = contains(["0", "1", "full"], coalesce(var.rust_backtrace, "0"))
+    error_message = "rust_backtrace must be \"0\", \"1\" or \"full\"."
+  }
+}
+
+variable "encryption_at_host_enabled" {
+  description = "Encrypt the instances' temporary disks and caches on the host. The subscription must have the EncryptionAtHost feature registered."
+  nullable    = false
+  type        = bool
+  default     = false
+}
+
+variable "os_disk_storage_account_type" {
+  description = "The storage account type of the instances' OS disks, such as Premium_LRS or StandardSSD_LRS."
+  nullable    = false
+  type        = string
+  default     = "Premium_LRS"
+}

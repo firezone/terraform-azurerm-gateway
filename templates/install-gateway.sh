@@ -19,8 +19,15 @@ cat >/etc/firezone/gateway-env <<'ENV'
 FIREZONE_API_URL=${firezone_api_url}
 FIREZONE_LOG_FORMAT=${log_format}
 RUST_LOG=${log_level}
+OTEL_RESOURCE_ATTRIBUTES=${otel_resource_attributes}
+%{ if rust_backtrace != null ~}
+RUST_BACKTRACE=${rust_backtrace}
+%{ endif ~}
 %{ if enable_flow_logs ~}
 FIREZONE_FLOW_LOGS=true
+%{ endif ~}
+%{ if no_telemetry ~}
+FIREZONE_NO_TELEMETRY=true
 %{ endif ~}
 ENV
 
