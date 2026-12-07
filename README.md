@@ -141,6 +141,7 @@ metrics carry the cloud and region. The Gateway sends crash reports unless
 | `rust_backtrace` | Sets `RUST_BACKTRACE` for the Gateway process: `"0"`, `"1"` or `"full"`. | `string` | `null` | no |
 | `encryption_at_host_enabled` | Encrypts the instances' temporary disks and caches on the host. The subscription must have the `EncryptionAtHost` feature registered. | `bool` | `false` | no |
 | `os_disk_storage_account_type` | The storage account type of the instances' OS disks, such as `Premium_LRS` or `StandardSSD_LRS`. | `string` | `"Premium_LRS"` | no |
+| `accelerated_networking_enabled` | Turns on accelerated networking for the instances' network interfaces. The `instance_type` must support it. | `bool` | `false` | no |
 | `additional_startup_commands` | Additional shell commands to run on each instance after the Gateway starts. Changing it replaces the scale sets. | `list(string)` | `[]` | no |
 | `auto_upgrade_schedule` | When to upgrade the Gateway package from the Firezone APT repository in place, as a systemd `OnCalendar` expression such as `"minutely"` or `"*-*-* 03:00:00"`. Requires `firezone_version = "latest"`. No in-place upgrades when `null`. | `string` | `null` | no |
 | `extensions` | Additional VM extensions to install after the Gateway, such as the Azure Monitor agent. `settings` and `protected_settings` are JSON strings. | `list(object)` | `[]` | no |

@@ -85,6 +85,8 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
     # Required to egress traffic
     ip_forwarding_enabled = true
 
+    accelerated_networking_enabled = var.accelerated_networking_enabled
+
     network_security_group_id = var.network_security_group_id
 
     ip_configuration {

@@ -252,3 +252,10 @@ variable "os_disk_storage_account_type" {
   type        = string
   default     = "Premium_LRS"
 }
+
+variable "accelerated_networking_enabled" {
+  description = "Turn on accelerated networking for the instances' network interfaces. The instance_type must support it."
+  nullable    = false
+  type        = bool
+  default     = false
+}
