@@ -2,14 +2,19 @@
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
+# Wait for apt locks that other agents hold, and retry failed downloads.
+cat >/etc/apt/apt.conf.d/99-firezone <<'APT'
+DPkg::Lock::Timeout "300";
+Acquire::Retries "5";
+APT
 apt-get update
-apt-get install -y ca-certificates curl gpg
+apt-get install -y ca-certificates curl gpg logrotate rsyslog
 
-install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://artifacts.firezone.dev/apt/key.gpg | gpg --dearmor -o /etc/apt/keyrings/firezone.gpg
-echo "deb [signed-by=/etc/apt/keyrings/firezone.gpg] https://artifacts.firezone.dev/apt/ ${firezone_apt_distribution} main" >/etc/apt/sources.list.d/firezone.list
+# The firezone-archive-keyring package takes over this file, so key changes reach the Gateway.
+curl -fsSL https://artifacts.firezone.dev/apt/key.gpg | gpg --dearmor -o /usr/share/keyrings/firezone-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/firezone-archive-keyring.gpg] https://artifacts.firezone.dev/apt/ ${firezone_apt_distribution} main" >/etc/apt/sources.list.d/firezone.list
 apt-get update
-apt-get install -y ${firezone_package}
+apt-get install -y ${firezone_package} firezone-archive-keyring
 
 printf '%s\n' "${firezone_token}" >/etc/firezone/gateway-token
 chown root:root /etc/firezone/gateway-token
@@ -32,6 +37,47 @@ FIREZONE_NO_TELEMETRY=true
 ENV
 
 systemctl enable --now firezone-gateway
+
+# Bound the disk space that logs use.
+install -d /etc/systemd/journald.conf.d /etc/systemd/system/logrotate.timer.d
+cat >/etc/systemd/journald.conf.d/firezone.conf <<'CONF'
+[Journal]
+SystemMaxUse=256M
+SystemKeepFree=1G
+RuntimeMaxUse=64M
+CONF
+systemctl restart systemd-journald
+
+cat >/etc/logrotate.d/rsyslog <<'CONF'
+/var/log/syslog
+/var/log/mail.log
+/var/log/kern.log
+/var/log/auth.log
+/var/log/user.log
+/var/log/cron.log
+{
+    daily
+    maxsize 100M
+    rotate 4
+    compress
+    missingok
+    notifempty
+    create 0640 syslog adm
+    sharedscripts
+    postrotate
+        /usr/lib/rsyslog/rsyslog-rotate
+    endscript
+}
+CONF
+
+# maxsize only takes effect when logrotate runs, so run it every five minutes.
+cat >/etc/systemd/system/logrotate.timer.d/frequency.conf <<'CONF'
+[Timer]
+OnCalendar=
+OnCalendar=*:0/5
+CONF
+systemctl daemon-reload
+systemctl restart logrotate.timer
 %{ if auto_upgrade_schedule != null ~}
 
 cat >/etc/systemd/system/firezone-gateway-upgrade.service <<'UNIT'
@@ -43,7 +89,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 Environment=DEBIAN_FRONTEND=noninteractive
-ExecStart=/bin/sh -c 'apt-get update && apt-get install -y firezone-gateway'
+ExecStart=/bin/sh -c 'apt-get update && apt-get install -y firezone-gateway firezone-archive-keyring'
 UNIT
 
 cat >/etc/systemd/system/firezone-gateway-upgrade.timer <<'UNIT'
@@ -59,6 +105,14 @@ UNIT
 
 systemctl daemon-reload
 systemctl enable --now firezone-gateway-upgrade.timer
+%{ endif ~}
+%{ if swap_size_gb > 0 ~}
+
+fallocate -l ${swap_size_gb}G /swapfile
+chmod 0600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >>/etc/fstab
 %{ endif ~}
 %{ for command in additional_startup_commands ~}
 

@@ -38,6 +38,7 @@ locals {
 
     firezone_apt_distribution   = var.firezone_apt_distribution
     additional_startup_commands = var.additional_startup_commands
+    swap_size_gb                = var.swap_size_gb
     auto_upgrade_schedule       = var.auto_upgrade_schedule
   })]
 }
