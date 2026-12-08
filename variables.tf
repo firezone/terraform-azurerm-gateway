@@ -114,9 +114,14 @@ variable "extra_tags" {
 }
 
 variable "platform_fault_domain_count" {
-  description = "The number of fault domains"
+  description = "The number of fault domains to spread instances across. The default of 1 lets Azure spread them as widely as it can, which works in every region; some regions offer only 2 fault domains. Changing it replaces the scale sets."
   type        = number
-  default     = 3
+  default     = 1
+
+  validation {
+    condition     = contains([1, 2, 3], var.platform_fault_domain_count)
+    error_message = "platform_fault_domain_count must be 1, 2 or 3."
+  }
 }
 
 ################################################################################

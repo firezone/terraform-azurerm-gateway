@@ -133,7 +133,7 @@ metrics carry the cloud and region. The Gateway sends crash reports unless
 | `firezone_apt_distribution` | The Firezone APT repository distribution: `"stable"` for released versions, or `"preview"` for builds that are not released yet. Changing it replaces the scale sets. | `string` | `"stable"` | no |
 | `firezone_api_url` | The Firezone API URL. | `string` | `"wss://api.firezone.dev"` | no |
 | `public_ipv6_prefix` | The public IPv6 prefix to use. | `string` | `null` | no |
-| `platform_fault_domain_count` | The number of fault domains. | `number` | `3` | no |
+| `platform_fault_domain_count` | The number of fault domains to spread instances across. The default of 1 lets Azure spread them as widely as it can, which works in every region; some regions offer only 2 fault domains. Changing it replaces the scale sets. | `number` | `1` | no |
 | `log_level` | Sets `RUST_LOG` for the Gateway process. | `string` | `"info"` | no |
 | `log_format` | Sets `FIREZONE_LOG_FORMAT`. Either `human` or `json`. | `string` | `"human"` | no |
 | `observability_enable_flow_logs` | Sets `FIREZONE_FLOW_LOGS=true` for the Gateway. | `bool` | `false` | no |
