@@ -14,6 +14,7 @@ first boot and registers itself with your Firezone account.
   the Firezone API.
 - A Debian-based image (Ubuntu LTS recommended, the default) — the install
   step uses `apt-get`.
+- The `hashicorp/azurerm` provider 5.0 or later.
 
 ## Usage
 
