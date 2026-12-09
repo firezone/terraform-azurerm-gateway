@@ -60,6 +60,7 @@ cat >/etc/logrotate.d/rsyslog <<'CONF'
     maxsize 100M
     rotate 4
     compress
+    delaycompress
     missingok
     notifempty
     create 0640 syslog adm
@@ -75,6 +76,8 @@ cat >/etc/systemd/system/logrotate.timer.d/frequency.conf <<'CONF'
 [Timer]
 OnCalendar=
 OnCalendar=*:0/5
+RandomizedDelaySec=0
+AccuracySec=30s
 CONF
 systemctl daemon-reload
 systemctl restart logrotate.timer
