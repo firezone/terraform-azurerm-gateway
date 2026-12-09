@@ -108,6 +108,16 @@ parallel.
 You can also upgrade a running instance in place with
 `sudo apt-get update && sudo apt-get install --only-upgrade firezone-gateway`.
 
+## Host setup
+
+Besides the Gateway, each instance gets:
+
+- APT settings that wait for package locks held by other agents and retry failed downloads.
+- The `firezone-archive-keyring` package, which keeps the Firezone APT key current.
+- Bounded logs: the journal is capped at 256 MB, and rsyslog files rotate at 100 MB, checked every five minutes.
+- rsyslog, which the Azure Monitor Agent needs to collect syslog.
+- An optional swap file, set with `swap_size_gb`.
+
 ## Telemetry
 
 The module sets `OTEL_RESOURCE_ATTRIBUTES` to
@@ -143,6 +153,7 @@ metrics carry the cloud and region. The Gateway sends crash reports unless
 | `encryption_at_host_enabled` | Encrypts the instances' temporary disks and caches on the host. The subscription must have the `EncryptionAtHost` feature registered. | `bool` | `false` | no |
 | `os_disk_storage_account_type` | The storage account type of the instances' OS disks, such as `Premium_LRS` or `StandardSSD_LRS`. | `string` | `"Premium_LRS"` | no |
 | `accelerated_networking_enabled` | Turns on accelerated networking for the instances' network interfaces. The `instance_type` must support it. | `bool` | `false` | no |
+| `swap_size_gb` | Size of the swap file in GB, or `0` for no swap. Changing it replaces the scale sets. | `number` | `0` | no |
 | `additional_startup_commands` | Additional shell commands to run on each instance after the Gateway starts. Changing it replaces the scale sets. | `list(string)` | `[]` | no |
 | `auto_upgrade_schedule` | When to upgrade the Gateway package from the Firezone APT repository in place, as a systemd `OnCalendar` expression such as `"minutely"` or `"*-*-* 03:00:00"`. Requires `firezone_version = "latest"`. No in-place upgrades when `null`. | `string` | `null` | no |
 | `extensions` | Additional VM extensions to install after the Gateway, such as the Azure Monitor agent. `settings` and `protected_settings` are JSON strings. | `list(object)` | `[]` | no |
