@@ -1,5 +1,5 @@
 output "scale_set_ids" {
-  description = "The IDs of the Gateway scale sets, one per token in firezone_tokens, or one for firezone_token."
+  description = "The IDs of the Gateway scale sets, one per single-owner token, or one for firezone_token."
   value       = azurerm_orchestrated_virtual_machine_scale_set.firezone[*].id
 }
 

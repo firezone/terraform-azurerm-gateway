@@ -49,17 +49,34 @@ variable "admin_ssh_key" {
 }
 
 variable "firezone_token" {
-  description = "A multi-owner Firezone token shared by all Gateway instances (legacy). New deployments should use firezone_tokens instead. Mutually exclusive with firezone_tokens."
+  description = "A multi-owner Firezone token shared by all Gateway instances (legacy). New deployments should use firezone_tokens instead. Mutually exclusive with firezone_tokens and firezone_token_secret_ids."
   type        = string
   default     = null
   sensitive   = true
 }
 
 variable "firezone_tokens" {
-  description = "A list of single-owner Firezone tokens, one per Gateway instance. Each token can only be used by one connected Gateway at a time. The number of Gateway instances deployed is the length of this list. Mutually exclusive with firezone_token."
+  description = "A list of single-owner Firezone tokens, one per Gateway instance. Each token can only be used by one connected Gateway at a time. The number of Gateway instances deployed is the length of this list. Mutually exclusive with firezone_token and firezone_token_secret_ids."
   type        = list(string)
   default     = null
   sensitive   = true
+}
+
+variable "firezone_token_secret_ids" {
+  description = "Versionless Key Vault secret IDs (https://<vault>.vault.azure.net/secrets/<name>) of single-owner Firezone tokens, one per Gateway instance. Each instance reads its token with firezone_token_secret_identity_id every time the Gateway starts, so the tokens never pass through Terraform. To rotate a token, update the secret and restart the Gateway. Mutually exclusive with firezone_token and firezone_tokens."
+  type        = list(string)
+  default     = null
+
+  validation {
+    condition     = var.firezone_token_secret_ids == null ? true : alltrue([for id in var.firezone_token_secret_ids : can(regex("^https://[a-zA-Z0-9-]+\\.vault\\.[a-z.]+/secrets/[a-zA-Z0-9-]+/?$", id))])
+    error_message = "Each firezone_token_secret_ids entry must be a versionless Key Vault secret ID, such as https://example.vault.azure.net/secrets/gateway-token-0."
+  }
+}
+
+variable "firezone_token_secret_identity_id" {
+  description = "Resource ID of the user-assigned managed identity that reads firezone_token_secret_ids. It must be in user_assigned_identity_ids and have the Key Vault Secrets User role on the secrets. Required with firezone_token_secret_ids."
+  type        = string
+  default     = null
 }
 
 variable "firezone_version" {

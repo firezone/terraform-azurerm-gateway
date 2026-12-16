@@ -63,12 +63,13 @@ module "gateway" {
 
 ## Token modes
 
-The module supports both Firezone token types. Set exactly one of the two
+The module supports both Firezone token types. Set exactly one of these
 variables:
 
 | Mode | Variable | Behavior |
 |------|----------|----------|
 | Single-owner (default) | `firezone_tokens` | One token per instance; one single-instance scale set is deployed per token in the list. Each token can only be used by one connected Gateway at a time. |
+| Single-owner from Key Vault | `firezone_token_secret_ids` | Like `firezone_tokens`, but each instance reads its token from Key Vault when the Gateway starts. See below. |
 | Multi-owner (legacy) | `firezone_token` | A single token shared by every Gateway instance in one scale set; the instance count is set with `desired_capacity`. |
 
 Single-owner tokens are the default way to deploy Gateways. Multi-owner tokens
@@ -84,6 +85,30 @@ instance once the previous Gateway using it has disconnected from the portal.
 When changing the list, replace tokens in place rather than removing entries
 from the middle — removing a middle entry shifts every token after it to a
 different scale set and forces those instances to be replaced.
+
+### Tokens from Key Vault
+
+With `firezone_token_secret_ids`, tokens never pass through Terraform, so
+they stay out of its plans and state. Each instance reads its token from Key
+Vault with a user-assigned managed identity every time the Gateway starts.
+To rotate a token, update the secret and restart the Gateway
+(`systemctl restart firezone-gateway`).
+
+```hcl
+module "gateway" {
+  # ...
+  user_assigned_identity_ids        = [azurerm_user_assigned_identity.gateway.id]
+  firezone_token_secret_identity_id = azurerm_user_assigned_identity.gateway.id
+  firezone_token_secret_ids = [
+    "https://example.vault.azure.net/secrets/gateway-token-0",
+    "https://example.vault.azure.net/secrets/gateway-token-1",
+  ]
+}
+```
+
+The identity needs the Key Vault Secrets User role on each secret. If the vault
+has public network access disabled, the instances' network must resolve and
+reach one of its private endpoints.
 
 ## High availability
 
@@ -134,9 +159,11 @@ metrics carry the cloud and region. The Gateway sends crash reports unless
 | `private_subnet` | The private subnet id. | `string` | n/a | yes |
 | `network_security_group_id` | The network security group id to attach to the instances. | `string` | n/a | yes |
 | `admin_ssh_key` | The admin SSH public key. | `string` | n/a | yes |
-| `firezone_tokens` | A list of single-owner Firezone tokens, one per Gateway instance. One instance is deployed per token. Mutually exclusive with `firezone_token`. | `list(string)` | `null` | one of |
-| `firezone_token` | A multi-owner Firezone token shared by all Gateway instances (legacy). Mutually exclusive with `firezone_tokens`. | `string` | `null` | one of |
-| `desired_capacity` | The number of Gateway instances to deploy when using `firezone_token` (legacy). Must not be set with `firezone_tokens`. | `number` | `3` | no |
+| `firezone_tokens` | A list of single-owner Firezone tokens, one per Gateway instance. One instance is deployed per token. Mutually exclusive with `firezone_token` and `firezone_token_secret_ids`. | `list(string)` | `null` | one of |
+| `firezone_token_secret_ids` | Versionless Key Vault secret IDs of single-owner Firezone tokens, one per Gateway instance, read when the Gateway starts. Mutually exclusive with `firezone_token` and `firezone_tokens`. | `list(string)` | `null` | one of |
+| `firezone_token_secret_identity_id` | ID of the user-assigned identity, also in `user_assigned_identity_ids`, that reads `firezone_token_secret_ids`. | `string` | `null` | with `firezone_token_secret_ids` |
+| `firezone_token` | A multi-owner Firezone token shared by all Gateway instances (legacy). Mutually exclusive with `firezone_tokens` and `firezone_token_secret_ids`. | `string` | `null` | one of |
+| `desired_capacity` | The number of Gateway instances to deploy when using `firezone_token` (legacy). Must not be set with single-owner tokens. | `number` | `3` | no |
 | `admin_username` | The admin username. | `string` | `"firezone"` | no |
 | `source_image_reference` | The source image reference for the instances. This module assumes a Debian-based image. | `object` | Ubuntu 22.04 LTS | no |
 | `instance_type` | The instance type. Gateways are lightweight; see [sizing recommendations](https://www.firezone.dev/kb/deploy/gateways#sizing-recommendations). | `string` | `"Standard_B1ls"` | no |
@@ -168,7 +195,7 @@ metrics carry the cloud and region. The Gateway sends crash reports unless
 
 | Name | Description |
 |------|-------------|
-| `scale_set_ids` | The IDs of the Gateway scale sets, one per token in `firezone_tokens`, or one for `firezone_token`. |
+| `scale_set_ids` | The IDs of the Gateway scale sets, one per single-owner token, or one for `firezone_token`. |
 | `scale_set_names` | The names of the Gateway scale sets, in the same order as `scale_set_ids`. |
 
 ## Examples
