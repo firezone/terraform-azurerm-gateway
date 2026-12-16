@@ -17,7 +17,7 @@ data "azurerm_client_config" "current" {
     }
 
     precondition {
-      condition     = var.firezone_token_secret_identity_id == null || contains(var.user_assigned_identity_ids, coalesce(var.firezone_token_secret_identity_id, "-"))
+      condition     = var.firezone_token_secret_identity_id == null || contains([for id in var.user_assigned_identity_ids : lower(id)], lower(coalesce(var.firezone_token_secret_identity_id, "-")))
       error_message = "firezone_token_secret_identity_id must be one of user_assigned_identity_ids."
     }
 
