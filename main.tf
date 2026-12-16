@@ -2,13 +2,23 @@
 data "azurerm_client_config" "current" {
   lifecycle {
     precondition {
-      condition     = (var.firezone_token != null) != (var.firezone_tokens != null)
-      error_message = "Exactly one of firezone_token (multi-owner, legacy) or firezone_tokens (single-owner, one per instance) must be set."
+      condition     = length([for v in [var.firezone_token, var.firezone_tokens, var.firezone_token_secret_ids] : v if v != null]) == 1
+      error_message = "Exactly one of firezone_token (multi-owner, legacy), firezone_tokens or firezone_token_secret_ids (single-owner, one per instance) must be set."
     }
 
     precondition {
-      condition     = var.firezone_tokens == null || var.desired_capacity == null
-      error_message = "desired_capacity cannot be set when firezone_tokens is used; the number of instances is determined by the length of the token list."
+      condition     = !local.single_owner || var.desired_capacity == null
+      error_message = "desired_capacity cannot be set with single-owner tokens; the number of instances is the length of the token list."
+    }
+
+    precondition {
+      condition     = (var.firezone_token_secret_ids == null) == (var.firezone_token_secret_identity_id == null)
+      error_message = "firezone_token_secret_identity_id must be set together with firezone_token_secret_ids, and only then."
+    }
+
+    precondition {
+      condition     = var.firezone_token_secret_identity_id == null || contains([for id in var.user_assigned_identity_ids : lower(id)], lower(coalesce(var.firezone_token_secret_identity_id, "-")))
+      error_message = "firezone_token_secret_identity_id must be one of user_assigned_identity_ids."
     }
 
     precondition {
@@ -22,17 +32,22 @@ locals {
   # In single-owner mode one scale set is deployed per token, each with a
   # single instance; in legacy multi-owner mode a single scale set runs
   # var.desired_capacity (default 3) instances sharing one token.
-  tokens = var.firezone_tokens != null ? var.firezone_tokens : [var.firezone_token]
+  # With firezone_token_secret_ids, each instance reads its token from Key Vault
+  # when the Gateway starts, so the token never passes through Terraform.
+  single_owner   = var.firezone_tokens != null || var.firezone_token_secret_ids != null
+  instance_count = var.firezone_token_secret_ids != null ? length(var.firezone_token_secret_ids) : var.firezone_tokens != null ? length(var.firezone_tokens) : 1
 
-  install_scripts = [for token in local.tokens : templatefile("${path.module}/templates/install-gateway.sh", {
-    firezone_package = var.firezone_version == "latest" ? "firezone-gateway" : "firezone-gateway=${var.firezone_version}"
-    firezone_token   = token
-    firezone_api_url = var.firezone_api_url
-    log_format       = var.log_format
-    log_level        = var.log_level
-    enable_flow_logs = var.observability_enable_flow_logs
-    no_telemetry     = var.firezone_no_telemetry
-    rust_backtrace   = var.rust_backtrace
+  install_scripts = [for i in range(local.instance_count) : templatefile("${path.module}/templates/install-gateway.sh", {
+    firezone_package         = var.firezone_version == "latest" ? "firezone-gateway" : "firezone-gateway=${var.firezone_version}"
+    firezone_token           = var.firezone_token_secret_ids != null ? null : var.firezone_tokens != null ? var.firezone_tokens[i] : var.firezone_token
+    firezone_token_secret_id = var.firezone_token_secret_ids != null ? var.firezone_token_secret_ids[i] : null
+    token_secret_identity_id = var.firezone_token_secret_identity_id
+    firezone_api_url         = var.firezone_api_url
+    log_format               = var.log_format
+    log_level                = var.log_level
+    enable_flow_logs         = var.observability_enable_flow_logs
+    no_telemetry             = var.firezone_no_telemetry
+    rust_backtrace           = var.rust_backtrace
 
     otel_resource_attributes = "cloud.provider=azure,cloud.region=${lower(replace(var.resource_group_location, " ", ""))}"
 
@@ -47,7 +62,7 @@ locals {
 # set whenever the script changes. Its ID is part of the scale set name, so the
 # replacement can be created before the old scale set is destroyed.
 resource "terraform_data" "install_script" {
-  count = length(local.tokens)
+  count = local.instance_count
 
   input = sha256(local.install_scripts[count.index])
 }
@@ -58,9 +73,9 @@ moved {
 }
 
 resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
-  count = length(local.tokens)
+  count = local.instance_count
 
-  name = var.firezone_tokens != null ? (
+  name = local.single_owner ? (
     "firezone-gateway-vmss-${count.index}-${replace(var.resource_group_location, " ", "")}-${substr(terraform_data.install_script[count.index].id, 0, 8)}"
     ) : (
     "firezone-gateway-vmss-${replace(var.resource_group_location, " ", "")}-${substr(terraform_data.install_script[count.index].id, 0, 8)}"
@@ -68,7 +83,7 @@ resource "azurerm_orchestrated_virtual_machine_scale_set" "firezone" {
   location                    = var.resource_group_location
   resource_group_name         = var.resource_group_name
   sku_name                    = var.instance_type
-  instances                   = var.firezone_tokens != null ? 1 : coalesce(var.desired_capacity, 3)
+  instances                   = local.single_owner ? 1 : coalesce(var.desired_capacity, 3)
   platform_fault_domain_count = var.platform_fault_domain_count
   encryption_at_host_enabled  = var.encryption_at_host_enabled
 

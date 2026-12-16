@@ -16,9 +16,45 @@ echo "deb [signed-by=/usr/share/keyrings/firezone-archive-keyring.gpg] https://a
 apt-get update
 apt-get install -y ${firezone_package} firezone-archive-keyring
 
+%{ if firezone_token_secret_id != null ~}
+apt-get install -y jq
+
+# Read the token from Key Vault with the managed identity every time the
+# Gateway starts, so updating the secret and restarting the Gateway rotates it.
+cat >/usr/local/bin/firezone-gateway-fetch-token <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+
+readonly SECRET_ID="${firezone_token_secret_id}"
+readonly IMDS="http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://vault.azure.net&msi_res_id=${token_secret_identity_id}"
+
+# Retries cover IMDS, DNS or role assignments that are not ready yet at first boot.
+curl_opts=(-fsS --max-time 10 --retry 5 --retry-delay 3 --retry-all-errors)
+
+access_token=$(curl "$${curl_opts[@]}" -H Metadata:true "$IMDS" | jq -er .access_token)
+
+# Send the bearer token on stdin so it does not show in the process list.
+token=$(curl "$${curl_opts[@]}" -H @- "$${SECRET_ID%/}?api-version=7.4" \
+  <<<"Authorization: Bearer $access_token" | jq -er .value)
+
+tmp=$(mktemp /etc/firezone/gateway-token.XXXXXX)
+chmod 0400 "$tmp"
+printf '%s\n' "$token" >"$tmp"
+mv -f "$tmp" /etc/firezone/gateway-token
+SCRIPT
+chmod 0755 /usr/local/bin/firezone-gateway-fetch-token
+
+install -d /etc/systemd/system/firezone-gateway.service.d
+cat >/etc/systemd/system/firezone-gateway.service.d/token.conf <<'CONF'
+[Service]
+ExecStartPre=+/usr/local/bin/firezone-gateway-fetch-token
+CONF
+systemctl daemon-reload
+%{ else ~}
 printf '%s\n' "${firezone_token}" >/etc/firezone/gateway-token
 chown root:root /etc/firezone/gateway-token
 chmod 0400 /etc/firezone/gateway-token
+%{ endif ~}
 
 cat >/etc/firezone/gateway-env <<'ENV'
 FIREZONE_API_URL=${firezone_api_url}
