@@ -72,9 +72,8 @@ FIREZONE_NO_TELEMETRY=true
 %{ endif ~}
 ENV
 
-systemctl enable --now firezone-gateway
-
-# Bound the disk space that logs use.
+# Bound the disk space that logs use. Do this before the Gateway starts:
+# restarting journald cuts the log stream of services that are already running.
 install -d /etc/systemd/journald.conf.d /etc/systemd/system/logrotate.timer.d
 cat >/etc/systemd/journald.conf.d/firezone.conf <<'CONF'
 [Journal]
@@ -117,6 +116,8 @@ AccuracySec=30s
 CONF
 systemctl daemon-reload
 systemctl restart logrotate.timer
+
+systemctl enable --now firezone-gateway
 %{ if auto_upgrade_schedule != null ~}
 
 cat >/etc/systemd/system/firezone-gateway-upgrade.service <<'UNIT'
