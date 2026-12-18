@@ -64,7 +64,7 @@ locals {
 resource "terraform_data" "install_script" {
   count = local.instance_count
 
-  input = sha256(local.install_scripts[count.index])
+  triggers_replace = sha256(local.install_scripts[count.index])
 }
 
 moved {
