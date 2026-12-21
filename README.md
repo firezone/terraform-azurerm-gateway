@@ -182,7 +182,7 @@ metrics carry the cloud and region. The Gateway sends crash reports unless
 | `accelerated_networking_enabled` | Turns on accelerated networking for the instances' network interfaces. The `instance_type` must support it. | `bool` | `false` | no |
 | `swap_size_gb` | Size of the swap file in GB, or `0` for no swap. Changing it replaces the scale sets. | `number` | `0` | no |
 | `additional_startup_commands` | Additional shell commands to run on each instance after the Gateway starts. Changing it replaces the scale sets. | `list(string)` | `[]` | no |
-| `auto_upgrade_schedule` | When to upgrade the Gateway package from the Firezone APT repository in place, as a systemd `OnCalendar` expression such as `"minutely"` or `"*-*-* 03:00:00"`. Requires `firezone_version = "latest"`. No in-place upgrades when `null`. | `string` | `null` | no |
+| `auto_upgrade_schedule` | When to check for and install Gateway upgrades in place, as a systemd `OnCalendar` expression such as `"minutely"` or `"*-*-* 03:00:00"`. Requires `firezone_version = "latest"`. No in-place upgrades when `null`. | `string` | `null` | no |
 | `extensions` | Additional VM extensions to install after the Gateway, such as the Azure Monitor agent. `settings` and `protected_settings` are JSON strings. | `list(object)` | `[]` | no |
 | `enable_public_ipv4` | Give each instance a public IPv4 address, for subnets with no other route to the internet. | `bool` | `false` | no |
 | `public_ipv4_prefix` | ID of a public IPv4 prefix to take the addresses from when `enable_public_ipv4` is `true`. | `string` | `null` | no |
