@@ -120,7 +120,35 @@ systemctl restart logrotate.timer
 systemctl enable --now firezone-gateway
 %{ if auto_upgrade_schedule != null ~}
 
-firezone-gateway auto-upgrade enable --schedule '${auto_upgrade_schedule}'
+if firezone-gateway auto-upgrade --help >/dev/null 2>&1; then
+  firezone-gateway auto-upgrade enable --schedule '${auto_upgrade_schedule}'
+else
+cat >/etc/systemd/system/firezone-gateway-upgrade.service <<'UNIT'
+[Unit]
+Description=Upgrade the Firezone Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=DEBIAN_FRONTEND=noninteractive
+ExecStart=/bin/sh -c 'apt-get update && apt-get install -y firezone-gateway firezone-archive-keyring'
+UNIT
+
+cat >/etc/systemd/system/firezone-gateway-upgrade.timer <<'UNIT'
+[Unit]
+Description=Upgrade the Firezone Gateway on a schedule
+
+[Timer]
+OnCalendar=${auto_upgrade_schedule}
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now firezone-gateway-upgrade.timer
+fi
 %{ endif ~}
 %{ if swap_size_gb > 0 ~}
 
